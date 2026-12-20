@@ -1,0 +1,192 @@
+@model HomeIndexViewModel
+@{
+    ViewData["Title"] = "Galactic registry";
+    var q = Model.Query;
+    var r = Model.Result;
+    var columns = new (string Key, string Label, bool Numeric)[]
+    {
+        ("name", "Name", false), ("species", "Species", false), ("homeworld", "Homeworld", false),
+        ("sector", "Sector", false), ("ship", "Ship", false), ("affiliation", "Affiliation", false),
+        ("role", "Role", false), ("age", "Age", true), ("bounty", "Bounty", true),
+    };
+}
+
+<h1 class="h3 mb-3">Galactic registry</h1>
+
+<form method="get" asp-controller="Home" asp-action="Index" class="row g-2 align-items-end mb-3" id="filters">
+    <div class="col-12 col-md-4 col-lg-3">
+        <label for="search" class="form-label small mb-1">Search</label>
+        <input type="search" id="search" name="search" value="@q.Search" class="form-control form-control-sm"
+               placeholder="Name, species, planet or ship" maxlength="100" />
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label for="speciesId" class="form-label small mb-1">Species</label>
+        <select id="speciesId" name="speciesId" class="form-select form-select-sm">
+            <option value="">All species</option>
+            @foreach (var s in Model.Species)
+            {
+                <option value="@s.Id" selected="@(q.SpeciesId == s.Id)">@s.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label for="homeworldId" class="form-label small mb-1">Homeworld</label>
+        <select id="homeworldId" name="homeworldId" class="form-select form-select-sm">
+            <option value="">All planets</option>
+            @foreach (var p in Model.Planets)
+            {
+                <option value="@p.Id" selected="@(q.HomeworldId == p.Id)">@p.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label for="affiliation" class="form-label small mb-1">Affiliation</label>
+        <select id="affiliation" name="affiliation" class="form-select form-select-sm">
+            <option value="">All affiliations</option>
+            @foreach (var a in Model.Affiliations)
+            {
+                <option value="@a" selected="@(string.Equals(q.Affiliation, a, StringComparison.OrdinalIgnoreCase))">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-1">
+        <label for="role" class="form-label small mb-1">Role</label>
+        <select id="role" name="role" class="form-select form-select-sm">
+            <option value="">All roles</option>
+            @foreach (var role in Model.Roles)
+            {
+                <option value="@role" selected="@(string.Equals(q.Role, role, StringComparison.OrdinalIgnoreCase))">@role</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2 col-lg-1">
+        <label for="pageSize" class="form-label small mb-1">Rows</label>
+        <select id="pageSize" name="pageSize" class="form-select form-select-sm">
+            @foreach (var size in CharacterQuery.AllowedPageSizes)
+            {
+                <option value="@size" selected="@(q.PageSize == size)">@size</option>
+            }
+        </select>
+    </div>
+    @if (q.Sort != CharacterQuery.DefaultSort)
+    {
+        <input type="hidden" name="sort" value="@q.Sort" />
+    }
+    @if (q.Descending)
+    {
+        <input type="hidden" name="dir" value="desc" />
+    }
+    <div class="col-12 col-md-4 col-lg-1 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary">Clear</a>
+    </div>
+</form>
+
+<p class="small text-muted mb-2" aria-live="polite">
+    @if (r.TotalCount == 0)
+    {
+        <text>No characters match these filters.</text>
+    }
+    else
+    {
+        <text>Showing @r.FirstItemNumber.ToString("N0")–@r.LastItemNumber.ToString("N0") of @r.TotalCount.ToString("N0") characters</text>
+        @if (Model.IsFiltered)
+        {
+            <text> (filtered from @Model.UnfilteredTotal.ToString("N0"))</text>
+        }
+    }
+</p>
+
+<div class="table-responsive">
+    <table class="table table-sm table-striped table-hover align-middle registry">
+        <thead class="table-dark">
+            <tr>
+                @foreach (var c in columns)
+                {
+                    <th scope="col" aria-sort="@Model.AriaSort(c.Key)" class="@(c.Numeric ? "text-end" : "")">
+                        <a asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.SortRouteValues(c.Key)"
+                           class="link-light text-decoration-none" title="Sort by @c.Label.ToLowerInvariant()">
+                            @c.Label <span class="sort-indicator">@Model.SortIndicator(c.Key)</span>
+                        </a>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in r.Items)
+            {
+                <tr>
+                    <td class="fw-semibold">@row.Name</td>
+                    <td>@row.Species</td>
+                    <td>@row.Homeworld</td>
+                    <td>@row.Sector</td>
+                    <td>
+                        @if (row.Ship is null)
+                        {
+                            <span class="text-muted">None</span>
+                        }
+                        else
+                        {
+                            @row.Ship <span class="text-muted small d-block">@row.ShipClass</span>
+                        }
+                    </td>
+                    <td>@row.Affiliation</td>
+                    <td>@row.Role</td>
+                    <td class="text-end">@row.Age</td>
+                    <td class="text-end">
+                        @if (row.Bounty == 0)
+                        {
+                            <span class="text-muted">None</span>
+                        }
+                        else
+                        {
+                            @($"{row.Bounty:N0} cr")
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (r.TotalPages > 1)
+{
+    <nav aria-label="Table pages">
+        <ul class="pagination pagination-sm flex-wrap">
+            <li class="page-item @(r.HasPrevious ? "" : "disabled")">
+                <a class="page-link" asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.PageRouteValues(1)" aria-label="First page">«</a>
+            </li>
+            <li class="page-item @(r.HasPrevious ? "" : "disabled")">
+                <a class="page-link" asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.PageRouteValues(r.Page - 1)" aria-label="Previous page">‹</a>
+            </li>
+            @foreach (var pageNumber in Model.PagerPages())
+            {
+                if (pageNumber is null)
+                {
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                }
+                else
+                {
+                    <li class="page-item @(pageNumber == r.Page ? "active" : "")" aria-current="@(pageNumber == r.Page ? "page" : null)">
+                        <a class="page-link" asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.PageRouteValues(pageNumber.Value)">@pageNumber</a>
+                    </li>
+                }
+            }
+            <li class="page-item @(r.HasNext ? "" : "disabled")">
+                <a class="page-link" asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.PageRouteValues(r.Page + 1)" aria-label="Next page">›</a>
+            </li>
+            <li class="page-item @(r.HasNext ? "" : "disabled")">
+                <a class="page-link" asp-controller="Home" asp-action="Index" asp-all-route-data="@Model.PageRouteValues(r.TotalPages)" aria-label="Last page">»</a>
+            </li>
+        </ul>
+    </nav>
+}
+
+@section Scripts {
+    <script>
+        // Dropdowns apply straight away; the search box applies on Enter or the Apply button.
+        document.querySelectorAll('#filters select').forEach(function (el) {
+            el.addEventListener('change', function () { el.form.submit(); });
+        });
+    </script>
+}
